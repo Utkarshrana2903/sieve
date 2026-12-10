@@ -1,0 +1,28 @@
+# Virtual environments & Python caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# Raw datasets & large processed binaries (reproducible via scripts)
+data/raw/*
+!data/raw/.gitkeep
+data/processed/**/*.parquet
+data/processed/**/id_mappings.json
+
+# MLflow local tracking DB & run artifacts
+mlruns/
+
+# Large model checkpoints & FAISS indexes (Phase 3+)
+artifacts/checkpoints/*
+artifacts/embeddings/*
+!artifacts/checkpoints/.gitkeep
+!artifacts/embeddings/.gitkeep
+
+# Secrets & OS/IDE files
+.env
+.vscode/
+.DS_Store
+Thumbs.db

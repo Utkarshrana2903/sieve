@@ -1,0 +1,16 @@
+{
+  "dataset": "ml-1m",
+  "split_protocol": "per_user_temporal",
+  "split_hash": "70774e47be7e768e",
+  "n_train": 797758,
+  "n_val": 97383,
+  "n_test": 105068,
+  "n_train_users": 6040,
+  "n_train_items": 3667,
+  "n_catalog_movies": 3883,
+  "val_unseen_item_interactions": 17,
+  "test_unseen_item_interactions": 37,
+  "val_users_with_pos_4plus": 5752,
+  "test_users_with_pos_4plus": 5846,
+  "train_global_mean_rating": 3.6171
+}

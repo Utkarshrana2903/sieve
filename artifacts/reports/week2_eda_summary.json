@@ -1,0 +1,31 @@
+{
+  "n_ratings": 1000209,
+  "n_users": 6040,
+  "n_active_movies": 3706,
+  "n_catalog_movies": 3883,
+  "density_pct": 4.4684,
+  "sparsity_pct": 95.5316,
+  "top_10_share_pct": 2.8,
+  "top_5pct_share_pct": 28.28,
+  "bottom_50pct_share_pct": 7.63,
+  "mean_rating": 3.5816,
+  "positive_4plus_pct": 57.52,
+  "rating_distribution_pct": {
+    "1": 5.62,
+    "2": 10.75,
+    "3": 26.11,
+    "4": 34.89,
+    "5": 22.63
+  },
+  "user_activity_quantiles": {
+    "min": 20,
+    "p25": 44,
+    "median": 96,
+    "p75": 208,
+    "max": 2314
+  },
+  "time_range": [
+    "2000-04-25",
+    "2003-02-28"
+  ]
+}
