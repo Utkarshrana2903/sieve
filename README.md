@@ -4,15 +4,16 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11" />
-  <img src="https://img.shields.io/badge/PyTorch-Next%20(Phase%2003)-EE4C2C?style=flat-square&logo=pytorch&logoColor=white" alt="PyTorch" />
+  <img src="https://img.shields.io/badge/PyTorch-CUDA%20Verified-EE4C2C?style=flat-square&logo=pytorch&logoColor=white" alt="PyTorch" />
+  <img src="https://img.shields.io/badge/FAISS-HNSW%200.055ms%20P50-1E40AF?style=flat-square" alt="FAISS" />
   <img src="https://img.shields.io/badge/Tracking-MLflow%20(SQLite)-0194E2?style=flat-square&logo=mlflow&logoColor=white" alt="MLflow" />
-  <img src="https://img.shields.io/badge/Tests-10%2F10%20Passing-2EA043?style=flat-square&logo=pytest&logoColor=white" alt="Pytest" />
-  <img src="https://img.shields.io/badge/Milestone-M2%20Complete-0D9488?style=flat-square" alt="Milestone M2" />
+  <img src="https://img.shields.io/badge/Tests-26%2F26%20Passing-2EA043?style=flat-square&logo=pytest&logoColor=white" alt="Pytest" />
+  <img src="https://img.shields.io/badge/Milestone-M3%20Complete-0D9488?style=flat-square" alt="Milestone M3" />
 </p>
 
 **Sieve** is a research-oriented, full-stack movie recommendation and discovery system. It is named after a multi-stage physical sieve that separates signal from bulk noise through progressively finer meshes—mirroring its two-stage retrieval and ranking pipeline: coarse neural candidate retrieval (**Two-Tower + FAISS**) narrowing thousands of films into top-$K$ candidates, followed by an **adaptive hybrid ranker** and **diversity-aware reranker** that suppress popularity bias and filter bubbles.
 
-> **Project Status:** **Phase 02 (Classical Baselines — Milestone M2)** is complete and verified (`10/10` passing tests, locked holdout benchmark on `test.parquet`). Every dataset statistic, split artifact, and evaluation metric below is reproducible from code in this repository.
+> **Project Status:** **Phase 03 (Neural Models & FAISS Retrieval — Milestone M3)** is complete and verified (`26/26` passing tests, locked holdout benchmark on `test.parquet`). **E06b Two-Tower (Log-Q)** + **FAISS HNSW** sets Sieve's new state-of-the-art at **`0.0808` Test NDCG@10** (`+6.7%` over M2's classical champion, `+42.0%` over Popularity) and **`0.0555 ms` P50** single-query retrieval (`16,419 QPS`). Every dataset statistic, split artifact, and evaluation metric below is reproducible from code in this repository.
 
 ---
 
@@ -24,10 +25,11 @@
 4. [Experimental Methodology & Zero-Leakage Protocol](#4-experimental-methodology--zero-leakage-protocol)
 5. [4-Axis Evaluation Framework](#5-4-axis-evaluation-framework)
 6. [Phase 02 — Milestone M2 Locked Holdout Test Leaderboard](#6-phase-02--milestone-m2-locked-holdout-test-leaderboard)
-7. [Experiment Matrix & Controlled Ablations](#7-experiment-matrix--controlled-ablations)
-8. [Repository Structure](#8-repository-structure)
-9. [Quickstart & Reproducibility](#9-quickstart--reproducibility)
-10. [Phase-by-Phase Development Roadmap](#10-phase-by-phase-development-roadmap)
+7. [Phase 03 — Milestone M3 Locked Neural & FAISS Test Leaderboard](#7-phase-03--milestone-m3-locked-neural--faiss-test-leaderboard)
+8. [Experiment Matrix & Controlled Ablations](#8-experiment-matrix--controlled-ablations)
+9. [Repository Structure](#9-repository-structure)
+10. [Quickstart & Reproducibility](#10-quickstart--reproducibility)
+11. [Phase-by-Phase Development Roadmap](#11-phase-by-phase-development-roadmap)
 
 ---
 
@@ -39,7 +41,7 @@ Collaborative filtering excels when users have dense rating histories, but degra
 
 $$S(u, i) = \alpha_u \, S_{\text{CF}}(u, i) + (1 - \alpha_u) \, S_{\text{Content}}(u, i)$$
 
-Rather than treating a hand-crafted weighting formula as a standalone novelty, Sieve's Phase 04 contribution is a **controlled empirical comparison** across three progressively richer blending regimes (evaluated on identical full-catalog candidate pools and user-activity slices):
+Rather than treating a hand-crafted weighting formula as a standalone novelty, Sieve's Phase 04 contribution is a **controlled empirical comparison** across three progressively richer blending regimes (evaluated on identical full-catalog candidate pools and controlled sparse-history truncation regimes $n_u \in \{0, 1, 2, 5, 10, 16+\}$):
 
 1. **Fixed Global Hybrid Baseline:** Constant global $\alpha$ shared across all users.
 2. **Heuristic Adaptive Baseline:** Interaction-count saturation curve $\alpha_u = \frac{n_u}{n_u + c}$ (where $c$ is the 50/50 transition point tuned strictly on Validation).
@@ -64,7 +66,7 @@ Sieve is structured as **three decoupled products** so offline research models c
                                      ▼
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │  2. SIEVE RECOMMENDATION ENGINE (Standalone Inference Service — Phase 05)    │
-│  Stage 1 (Coarse Sieve): Two-Tower User/Item Embeddings + FAISS Top-K        │
+│  Stage 1 (Coarse Sieve): Two-Tower User/Item Embeddings + FAISS HNSW Top-K   │
 │  Stage 2 (Fine Sieve):   Adaptive Hybrid Ranker + Diversity Reranker         │
 │  Fallback:               Content/Popularity Cold-Start Routing               │
 └────────────────────────────────────┬─────────────────────────────────────────┘
@@ -128,12 +130,12 @@ Executed via `python -m ml.preprocessing.split_ml1m` using [`ml/config/base_ml1m
 
 Implemented in [`ml/evaluation/metrics.py`](ml/evaluation/metrics.py) and logged uniformly to local SQLite MLflow (`ml/experiments/tracker.py`):
 
-| Evaluation Axis           | Metrics                                                  | Definition / Purpose                                                                                                                                                                             |
-| :------------------------ | :------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **A. Prediction Quality** | `RMSE`, `MAE`                                            | Explicit 1–5★ rating regression accuracy (kept separate from ranking)                                                                                                                            |
-| **B. Ranking Quality**    | `Precision@10`, `Recall@10`, `NDCG@10`, `MAP@10`         | Full-catalog Top-10 relevance and position-weighted ordering                                                                                                                                     |
-| **C. Beyond-Relevance**   | `Coverage@10`, `ILD@10`, `Novelty@10`, `ARP@10`          | Catalog reach, pairwise cosine dissimilarity, Shannon self-information $-\log_2 p(i)$ where $p(i) = \frac{\text{count}_{\text{train}}(i)}{\text{total train interactions}}$, and popularity bias |
-| **D. Engineering Cost**   | `P50/P95 Latency`, `Throughput`, `RAM/VRAM`, `Size (MB)` | Candidate retrieval vs. end-to-end serving cost trade-offs                                                                                                                                       |
+| Evaluation Axis           | Metrics                                               | Definition / Purpose                                                                                                                                                                             |
+| :------------------------ | :---------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A. Prediction Quality** | `RMSE`, `MAE`                                         | Explicit 1–5★ rating regression accuracy (kept separate from ranking)                                                                                                                            |
+| **B. Ranking Quality**    | `Precision@10`, `Recall@10`, `NDCG@10`, `MAP@10`      | Full-catalog Top-10 relevance and position-weighted ordering (plus `Recall@50/100` for Stage-1 retrieval)                                                                                        |
+| **C. Beyond-Relevance**   | `Coverage@10`, `ILD@10`, `Novelty@10`, `ARP@10`       | Catalog reach, pairwise cosine dissimilarity, Shannon self-information $-\log_2 p(i)$ where $p(i) = \frac{\text{count}_{\text{train}}(i)}{\text{total train interactions}}$, and popularity bias |
+| **D. Engineering Cost**   | `P50/P95/P99 Latency`, `QPS`, `RAM/VRAM`, `Size (MB)` | Single-query (`batch = 1`) warm-up latency, ANN recall parity, and serialized index footprint                                                                                                    |
 
 ---
 
@@ -155,54 +157,73 @@ All hyperparameters and model selections were tuned strictly on Validation (`spl
 
 ### Key Milestone M2 Findings
 
-- **Temporal Stability (`E04b` BPR-MF Overtakes `E03a` Item-KNN on Test):** Item-KNN led slightly on Validation (`0.0800` vs. `0.0772` NDCG@10) but dropped `-10.0%` on the chronologically later Test split (`0.0720`), whereas **`E04b` BPR-MF** held nearly steady (`-1.9%` to **`0.0757` NDCG@10**, `+33.0%` over the Popularity floor) while running **3× faster** (`0.110 ms` vs. `0.332 ms/user`) and scaling linearly to MovieLens 32M.
-- **Explicit-vs.-Ranking Gap (`+169.4%` Lift from Loss Alone):** Using the exact same 64-dim latent factorization, `E03b` Biased MF wins Axis A star prediction (`0.8949` RMSE / `0.7032` MAE) yet collapses to `0.0281` NDCG@10 on full-catalog ranking; switching to pairwise BPR loss (`E04b`) lifts Top-10 NDCG by **`+169.4%`**.
-- **Strict $\ge 5.0\bigstar$ Sensitivity Nuance:** Raising the relevance cutoff strictly to 5★ favorites puts `E03a` Item-KNN (`0.0797` NDCG@10, `0.1043` Recall@10) slightly ahead of `E04b` BPR-MF (`0.0708` NDCG@10, `0.0937` Recall@10) because Item-KNN weights user history by positive rating magnitude ($r_{uj} - \mu_u$), whereas binary BPR treats 4★ and 5★ identically.
-- **Content Filter Bubble & Cold-Start (`FR-08`):** `E02b` TF-IDF expands catalog coverage `16.5×` (`66.38%`) and cleanly retrieves similar films for zero-rating cold-start catalog titles (e.g., _Guardian Angel (1994)_, `item_idx = -1`), but collapses `ILD@10` to `0.1562`—providing quantitative evidence for Phase 04's adaptive hybrid + diversity reranker.
+- **Temporal Stability (`E04b` BPR-MF Overtakes `E03a` Item-KNN on Test):** Item-KNN dropped `-10.0%` from Validation to Test (`0.0800 → 0.0720`), whereas **`E04b` BPR-MF** held nearly steady (`-1.9%` to **`0.0757` NDCG@10**, `+33.0%` over Popularity) while running **3× faster** and scaling linearly to MovieLens 32M.
+- **Explicit-vs.-Ranking Gap (`+169.4%` Lift from Loss Alone):** Using the exact same 64-dim factorization, switching from explicit MSE (`E03b`, `0.0281` NDCG@10) to pairwise BPR (`E04b`, `0.0757` NDCG@10) lifted Top-10 ranking by **`+169.4%`**.
+- **Content Filter Bubble & Cold-Start (`FR-08`):** `E02b` TF-IDF expands catalog coverage `16.5×` (`66.38%`) and cleanly retrieves similar films for zero-rating cold-start titles (e.g., _Guardian Angel (1994)_), but collapses `ILD@10` to `0.1562`.
 
 ---
 
-## 7. Experiment Matrix & Controlled Ablations
+## 7. Phase 03 — Milestone M3 Locked Neural & FAISS Test Leaderboard
+
+All Phase 03 architectures, optimizers, schedules, and FAISS parameters were tuned strictly on Validation (`split = val`) across Parts 1–5 before running **one single locked evaluation** on untouched `test.parquet` (`split_hash = 70774e47be7e768e`, `train ∪ val` seen items masked). Full reports are saved in [`artifacts/reports/milestone_m3_phase3_test.md`](artifacts/reports/milestone_m3_phase3_test.md).
+
+### Primary Relevance ($\ge 4.0\bigstar$, Full Catalog = `3,667`, `split = test`)
+
+| Model (Locked Config)                 | Recall@10  |  Prec@10   |  NDCG@10   |   MAP@10   |    R@50 / R@100     |   Cov@10   |   ILD@10   |     ARP     |          Latency          |
+| :------------------------------------ | :--------: | :--------: | :--------: | :--------: | :-----------------: | :--------: | :--------: | :---------: | :-----------------------: |
+| _M2 Floor:_ `E01a` Popularity         |   0.0469   |   0.0447   |   0.0569   |   0.0262   |          —          |   4.01%    |   0.6644   |   2,290.3   |         0.015 ms          |
+| _M2 #1:_ `E04b` NumPy BPR-MF ($d=64$) |   0.0664   |   0.0554   |   0.0757   |   0.0370   |          —          |   24.16%   | **0.6890** |   1,729.1   |         0.110 ms          |
+| `T3_torch_bpr_cosine_d128` (Ep 50)    |   0.0793   |   0.0549   |   0.0804   |   0.0393   |   0.2513 / 0.3889   | **43.44%** |   0.6595   |   1,271.8   |    0.0535 ms _(batch)_    |
+| `T4_neumf_bpr_tuned` (Ep 30)          |   0.0774   | **0.0567** |   0.0803   |   0.0392   |   0.2463 / 0.3707   |   36.35%   |   0.6427   |   1,319.1   |    0.2567 ms _(batch)_    |
+| **`E06b_two_tower_logq_d64` (Ep 30)** | **0.0806** | **0.0567** | **0.0808** | **0.0396** | **0.2590 / 0.3921** |   32.45%   |   0.6500   | **1,256.3** |    0.0571 ms _(batch)_    |
+| **`E06b_faiss_hnsw_ef64` ($M=32$)**   |   0.0805   |   0.0566   |   0.0806   | **0.0396** |   0.2580 / 0.3843   |   32.37%   |   0.6501   |   1,257.0   | **0.0555 ms P50** _(b=1)_ |
+
+### Key Milestone M3 Findings & Controlled Ablation Takeaways
+
+- **Coarse Mesh Officially Locked (`E06b` + FAISS HNSW):** `E06b_two_tower_logq_d64` claimed #1 across every ranking and Stage-1 retrieval metric on untouched Test (**`0.0808` NDCG@10**, **`+6.7%`** over M2 `E04b`, **`+21.4%`** Recall@10, **`39.21%` Recall@100**, **`46.79%`** on strict 5★ favorites) while cutting popularity bias **`-27.3%`** (`ARP: 1,729.1 → 1,256.3`). Serving via `IndexHNSWFlat (M=32, efSearch=64)` preserved **`98.45%` exact Top-100 parity** and **`0.0806` NDCG@10** at **`0.0555 ms` P50 / `0.1103 ms` P95** (`16,419 QPS`, `1.84 MB`).
+- **Log-Q Popularity Debiasing Is Mandatory for In-Batch Softmax (`+162.8%` Val Lift):** On Validation (`batch_size = 1024`), naive In-Batch InfoNCE (`E06a`) over-penalized popular movies as negatives and collapsed to `0.0339` NDCG@10; adding Log-Q correction (`E06b`, Yi et al., 2019) lifted validation NDCG@10 to **`0.0891`** (`+162.8%`).
+- **Controlled Optimizer & NCF Ablations (Parts 2–3):** Swapping `AdamW` for `SGD` at exact parity inside PyTorch BPR-MF (`T1`) collapsed validation NDCG@10 from `0.0857 → 0.0583` and catalog coverage from `40.55% → 3.38%`, proving adaptive per-parameter updates are essential for sparse long-tail embeddings. Regularizing `NeuMF-BPR` (`T4`, `dropout=0.3`, `CosineAnnealingLR`) rescued Epoch-5 overfitting (`0.0819 → 0.0860` Val NDCG@10), yet tuned linear `T3` (`0.0880` Val / `0.0804` Test) remained faster and wider in catalog reach (`43.44%` Test Coverage@10)—replicating Rendle et al. (2020) under fair tuning budgets.
+- **100K-Item ANN Scaling Stress Test (ML-32M Regime):** At `100,000 × 64` vectors, brute-force `IndexFlatIP` slowed `17.3×` to `1.62 ms` P50 (`583 QPS`), while `IndexHNSWFlat (efSearch=64)` stayed sub-millisecond at **`0.48 ms` P50 / `0.69 ms` P95** (`2,007 QPS`, `3.37×` faster).
+
+---
+
+## 8. Experiment Matrix & Controlled Ablations
 
 ### Core Experiments (`E00`–`E09`)
 
-|   ID    | Model / Architecture                                  | Learning Objective                          | Primary Focus                         |       Status        |
-| :-----: | :---------------------------------------------------- | :------------------------------------------ | :------------------------------------ | :-----------------: |
-| **E00** | Infrastructure & Leakage Verification                 | Temporal split + 4-axis harness + MLflow    | Zero-leakage proof (`10/10` tests)    |      **Done**       |
-| **E01** | Popularity Baseline (Count + Bayesian Mean)           | Global training statistics                  | Non-personalized floor & bias ceiling |      **Done**       |
-| **E02** | Content-Based TF-IDF + Cosine                         | Metadata vectors + user centroid            | Item cold-start & Similar Movies      |      **Done**       |
-| **E03** | Item-KNN & Biased Matrix Factorization (FunkSVD)      | Adjusted cosine + explicit MSE with L2      | Latent factors (`RMSE`, `MAE`) & CF   |      **Done**       |
-| **E04** | BPR-MF (Pairwise Ranking)                             | Implicit pairwise BPR loss + neg sampling   | Scalable Top-$N$ bar (`0.0757` NDCG)  |      **Done**       |
-| **E05** | Neural Collaborative Filtering (GMF + MLP + NeuMF)    | Nonlinear user-item interactions            | Deep CF vs. BPR-MF                    | **Next (Phase 03)** |
-| **E06** | Two-Tower Neural Retrieval + FAISS                    | Contrastive / sampled-softmax embeddings    | `Recall@K` & retrieval latency        | Planned (Phase 03)  |
-| **E07** | Adaptive Hybrid Model (Fixed vs. Heuristic vs. Gated) | History-aware CF + Content fusion           | Sparse-user ranking lift              | Planned (Phase 04)  |
-| **E08** | Diversity-Aware Reranker                              | Relevance + ILD trade-off optimization      | Pareto relevance vs. diversity        | Planned (Phase 04)  |
-| **E09** | Controlled Ablations (`A1`–`A5`)                      | Component removal across user-activity bins | Attribution & negative results        | Planned (Phase 04)  |
+|   ID    | Model / Architecture                                  | Learning Objective                            | Primary Focus                         |       Status        |
+| :-----: | :---------------------------------------------------- | :-------------------------------------------- | :------------------------------------ | :-----------------: |
+| **E00** | Infrastructure & Leakage Verification                 | Temporal split + 4-axis harness + MLflow      | Zero-leakage proof (`26/26` tests)    |      **Done**       |
+| **E01** | Popularity Baseline (Count + Bayesian Mean)           | Global training statistics                    | Non-personalized floor & bias ceiling |      **Done**       |
+| **E02** | Content-Based TF-IDF + Cosine                         | Metadata vectors + user centroid              | Item cold-start & Similar Movies      |      **Done**       |
+| **E03** | Item-KNN & Biased Matrix Factorization (FunkSVD)      | Adjusted cosine + explicit MSE with L2        | Latent factors (`RMSE`, `MAE`) & CF   |      **Done**       |
+| **E04** | BPR-MF (NumPy + PyTorch AdamW / Cosine Tuning)        | Implicit pairwise BPR loss + neg sampling     | Scalable linear bar (`0.0804` Test)   |      **Done**       |
+| **E05** | Neural Collaborative Filtering (GMF + MLP + NeuMF)    | Pointwise BCE & pairwise BPR + reg tuning     | Deep CF vs. linear MF (`0.0803` Test) |      **Done**       |
+| **E06** | Two-Tower Neural Retrieval (Log-Q) + FAISS HNSW       | In-batch InfoNCE + Log-Q + ANN indexing       | **M3 #1 (`0.0808` Test, `0.055ms`)**  |      **Done**       |
+| **E07** | Adaptive Hybrid Model (Fixed vs. Heuristic vs. Gated) | History-aware CF + Content fusion             | Cold-start & sparse-user ranking lift | **Next (Phase 04)** |
+| **E08** | Diversity-Aware Reranker (MMR)                        | Relevance + ILD trade-off optimization        | Pareto relevance vs. diversity        | Planned (Phase 04)  |
+| **E09** | Controlled Ablations (`A1`–`A5`) & Cold-Start Trunc.  | Component removal across $n_u \in \{0..16+\}$ | Attribution & honest trade-offs       | Planned (Phase 04)  |
 
 ### Planned Ablation Suite (`A1`–`A5`)
 
-`A1` Remove movie content features · `A2` Remove collaborative signals · `A3` Replace adaptive weighting with fixed global $\alpha$ · `A4` Remove diversity-aware reranking · `A5` Remove multi-signal user-history quality features.
+`A1` Pure CF (`E06b` Two-Tower) · `A2` Fixed Global Hybrid ($\alpha$ constant) · `A3` Heuristic Adaptive ($\alpha_u = \frac{n_u}{n_u + c}$) · `A4` Learned Neural Gating Network · `A5` Best Hybrid + MMR Diversity Reranker.
 
 ---
 
-## 8. Repository Structure
+## 9. Repository Structure
 
 ```text
 sieve/
 ├── assets/
 │   └── banner.png                            # Repository header banner
 ├── artifacts/
-│   ├── checkpoints/                          # Saved PyTorch weights (gitignored)
-│   ├── embeddings/                           # Saved movie vectors & FAISS indexes (gitignored)
+│   ├── models/                               # Locked embeddings & FAISS indexes (gitignored)
 │   └── reports/
 │       ├── week2_eda.png                     # 4-panel MovieLens 1M empirical audit chart
 │       ├── week2_eda_summary.json            # Reproducible dataset audit JSON
-│       ├── phase2_part1_baselines_val.{json,md}
-│       ├── phase2_part1_baselines_test.{json,md}
-│       ├── phase2_part2_cf_mf_val.{json,md}
-│       ├── phase2_part2_cf_mf_test.{json,md}
-│       ├── phase2_part3_bpr_val.{json,md}
-│       └── phase2_part3_bpr_test.{json,md}
+│       ├── phase2_part*_{val,test}.{json,md} # Phase 02 & Milestone M2 reports
+│       ├── phase3_part*_val.{json,md}        # Phase 03 Parts 1–5 validation reports
+│       └── milestone_m3_phase3_test.{json,md}# Locked Milestone M3 holdout test report
 ├── data/
 │   ├── raw/                                  # Raw MovieLens .dat files (gitignored)
 │   └── processed/ml-1m/
@@ -216,14 +237,26 @@ sieve/
 │   │   ├── tracker.py                        # Local SQLite MLflow logging wrapper
 │   │   ├── run_phase2_part1_baselines.py     # E01 (Popularity) & E02 (TF-IDF) runner
 │   │   ├── run_phase2_part2_cf_mf.py         # E03a (Item-KNN) & E03b/c (Biased MF) runner
-│   │   └── run_phase2_part3_bpr.py           # E04a/b (BPR-MF) runner
+│   │   ├── run_phase2_part3_bpr.py           # E04a/b (NumPy BPR-MF) runner
+│   │   ├── run_phase3_part1_torch_bpr.py     # E04_torch_bpr (PyTorch AdamW parity) runner
+│   │   ├── run_phase3_part2_ncf.py           # E05a–d (GMF, MLP, NeuMF-BCE/BPR) runner
+│   │   ├── run_phase3_part3_tuning.py        # T1–T4 (SGD vs AdamW, Cosine LR, d=128, reg NCF)
+│   │   ├── run_phase3_part4_two_tower.py     # E06a/b (Two-Tower InfoNCE vs Log-Q) runner
+│   │   ├── run_phase3_part5_faiss.py         # FAISS FlatIP/IVFFlat/HNSW + 100K scaling runner
+│   │   └── run_milestone_m3_test_sweep.py    # Locked Milestone M3 holdout test sweep
 │   ├── models/
-│   │   └── baselines/
-│   │       ├── popularity.py                 # E01: Count & Bayesian-damped mean
-│   │       ├── tfidf_content.py              # E02: L2 TF-IDF & FR-08 cold-start similarity
-│   │       ├── item_knn.py                   # E03a: Adjusted Cosine + shrinkage Item-KNN
-│   │       ├── biased_mf.py                  # E03b/c: FunkSVD with L2 & val early stopping
-│   │       └── bpr_mf.py                     # E04: Pairwise BPR-Opt with uniform neg sampling
+│   │   ├── baselines/
+│   │   │   ├── popularity.py                 # E01: Count & Bayesian-damped mean
+│   │   │   ├── tfidf_content.py              # E02: L2 TF-IDF & FR-08 cold-start similarity
+│   │   │   ├── item_knn.py                   # E03a: Adjusted Cosine + shrinkage Item-KNN
+│   │   │   ├── biased_mf.py                  # E03b/c: FunkSVD with L2 & val early stopping
+│   │   │   └── bpr_mf.py                     # E04: Pairwise BPR-Opt with uniform neg sampling
+│   │   └── neural/
+│   │       ├── dataset.py                    # BPRTriplet, NCFPointwise, PositivePair datasets
+│   │       ├── bpr_torch.py                  # PyTorch BPR-MF (AdamW/SGD + Cosine LR)
+│   │       ├── ncf.py                        # GMF, MLP, NeuMF (BCE & BPR + Cosine LR)
+│   │       ├── two_tower.py                  # Content-aware Dual Encoder + Log-Q InfoNCE
+│   │       └── faiss_index.py                # FAISS FlatIP/IVF/HNSW + P50/P95/P99 benchmarker
 │   └── preprocessing/
 │       └── split_ml1m.py                     # Leak-free per-user temporal split pipeline
 ├── research/
@@ -234,19 +267,25 @@ sieve/
 │   ├── test_week3_infra.py                   # Leakage, metric math, and MLflow smoke tests
 │   ├── test_phase2_part1_baselines.py        # Popularity damping & TF-IDF cold-start tests
 │   ├── test_phase2_part2_cf_mf.py            # Item-KNN shrinkage & Biased MF convergence tests
-│   └── test_phase2_part3_bpr.py              # BPR negative-sampling & ranking tests
+│   ├── test_phase2_part3_bpr.py              # BPR negative-sampling & ranking tests
+│   ├── test_phase3_part1_torch_bpr.py        # PyTorch BPR parity, loss math & masking tests
+│   ├── test_phase3_part2_ncf.py              # NCF dataset, NeuMF math parity & convergence tests
+│   ├── test_phase3_part3_tuning.py           # Cosine LR formula, SGD & tuned NeuMF tests
+│   ├── test_phase3_part4_two_tower.py        # InfoNCE math parity, Log-Q & L2-norm tests
+│   ├── test_phase3_part5_faiss.py            # FAISS exact parity, ANN recall & save/load tests
+│   └── test_milestone_m3_smoke.py            # Milestone M3 train U val seen-masking test
 ├── requirements.txt
 └── README.md
 ```
 
 ---
 
-## 9. Quickstart & Reproducibility
+## 10. Quickstart & Reproducibility
 
 ### 1. Clone & Install Dependencies
 
 ```bash
-git clone [https://github.com/Utkarshrana2903/sieve.git](https://github.com/Utkarshrana2903/sieve.git)
+git clone https://github.com/Utkarshrana2903/sieve.git
 cd sieve
 
 python -m venv .venv
@@ -268,17 +307,27 @@ python research/eda_movielens1m.py
 # Build leak-free 80/10/10 temporal splits & SHA-256 manifest
 python -m ml.preprocessing.split_ml1m
 
-# Run full automated verification suite (10/10 passing)
+# Run full automated verification suite (26/26 passing)
 pytest -v
 ```
 
-### 3. Reproduce Phase 02 Benchmarks (Milestone M2)
+### 3. Reproduce Phase 02 & Phase 03 Benchmarks (Milestones M2 & M3)
 
 ```bash
-# Swap --split test for --split val to reproduce validation tuning runs
+# Milestone M2 (Phase 02 Classical Baselines on locked test split)
 python -m ml.experiments.run_phase2_part1_baselines --split test
 python -m ml.experiments.run_phase2_part2_cf_mf --split test
 python -m ml.experiments.run_phase2_part3_bpr --split test
+
+# Phase 03 Validation Benchmarks (Parts 1–5)
+python -m ml.experiments.run_phase3_part1_torch_bpr --split val
+python -m ml.experiments.run_phase3_part2_ncf --split val
+python -m ml.experiments.run_phase3_part3_tuning --split val
+python -m ml.experiments.run_phase3_part4_two_tower --split val
+python -m ml.experiments.run_phase3_part5_faiss --split val
+
+# Milestone M3 (Single Locked Phase 03 Holdout Test Sweep + FAISS HNSW)
+python -m ml.experiments.run_milestone_m3_test_sweep
 ```
 
 ### 4. Inspect Experiment Runs in MLflow UI
@@ -289,13 +338,13 @@ mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db
 
 ---
 
-## 10. Phase-by-Phase Development Roadmap
+## 11. Phase-by-Phase Development Roadmap
 
 | Phase        | Parts | Focus                                                                                    | Milestone Gate                         |    Status    |
 | :----------- | :---: | :--------------------------------------------------------------------------------------- | :------------------------------------- | :----------: |
 | **Phase 01** |  1–3  | RecSys Fundamentals, ML-1M Audit, Temporal Split, Eval Harness, MLflow                   | **M1:** Reproducible pipeline & tests  | **Complete** |
 | **Phase 02** |  1–3  | Popularity (`E01`), TF-IDF (`E02`), Item-KNN & Biased MF (`E03`), BPR-MF (`E04`)         | **M2:** Classical baseline report      | **Complete** |
-| **Phase 03** |  1–5  | PyTorch RecSys Foundations, NCF (`E05`), Two-Tower (`E06`), FAISS Retrieval              | **M3:** Neural & retrieval benchmarks  |   Up Next    |
-| **Phase 04** |  1–4  | Content-Aware Profiles, Adaptive Weighting (`E07`), Diversity (`E08`), Ablations (`E09`) | **M4:** Research findings & ablations  |   Upcoming   |
+| **Phase 03** |  1–5  | PyTorch RecSys Foundations, NCF (`E05`), Tuning, Two-Tower (`E06`), FAISS Retrieval      | **M3:** Neural & retrieval benchmarks  | **Complete** |
+| **Phase 04** |  1–4  | Content-Aware Profiles, Adaptive Weighting (`E07`), Diversity (`E08`), Ablations (`E09`) | **M4:** Research findings & ablations  | **Up Next**  |
 | **Phase 05** |  1–5  | FastAPI + PostgreSQL Backend, Standalone Inference Service, React/TS Frontend            | **M5:** Integrated full-stack platform |   Upcoming   |
 | **Phase 06** |  1–4  | MovieLens 32M Scale-Up, Extension (LightGCN / SASRec), Profiling, Final Report           | **M6:** Final benchmark & deployment   |   Upcoming   |
