@@ -1,0 +1,20 @@
+project:
+  name: "sieve"
+  experiment_name: "sieve_ml32m_benchmarks"
+  seed: 42
+
+dataset:
+  name: "ml-32m"
+  raw_dir: "data/raw/ml-32m"
+  processed_dir: "data/processed/ml-32m"
+  split_protocol: "per_user_temporal"
+  train_ratio: 0.80
+  val_ratio: 0.10
+  test_ratio: 0.10
+  min_user_interactions: 20
+
+evaluation:
+  top_k: 10
+  relevance_threshold: 4.0
+  full_catalog_eval: true
+  mask_train_items: true
