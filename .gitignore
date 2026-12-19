@@ -26,3 +26,9 @@ artifacts/embeddings/*
 .vscode/
 .DS_Store
 Thumbs.db
+.env
+data/
+*.parquet
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
