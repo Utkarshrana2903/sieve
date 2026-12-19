@@ -1,0 +1,69 @@
+{
+  "model": "E06c_InductiveTwoTower",
+  "dataset": "ml-32m + tmdb_live",
+  "device": "cuda",
+  "n_users": 200948,
+  "n_train_items": 71288,
+  "n_catalog_total": 98758,
+  "n_cold_catalog_items": 27470,
+  "train_positives": 16251715,
+  "val_positives": 1889040,
+  "best_val": {
+    "epoch": 5,
+    "train_loss": 6.64701,
+    "infonce_loss": 6.64477,
+    "align_loss": 0.0449,
+    "val_recall@10": 0.09707,
+    "val_ndcg@10": 0.08423,
+    "epoch_sec": 249.3
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 7.0392,
+      "infonce_loss": 7.03615,
+      "align_loss": 0.06097,
+      "val_recall@10": 0.07957,
+      "val_ndcg@10": 0.07226,
+      "epoch_sec": 460.7
+    },
+    {
+      "epoch": 2,
+      "train_loss": 6.78215,
+      "infonce_loss": 6.77919,
+      "align_loss": 0.05932,
+      "val_recall@10": 0.09372,
+      "val_ndcg@10": 0.08128,
+      "epoch_sec": 377.2
+    },
+    {
+      "epoch": 3,
+      "train_loss": 6.71806,
+      "infonce_loss": 6.71548,
+      "align_loss": 0.05157,
+      "val_recall@10": 0.09348,
+      "val_ndcg@10": 0.08366,
+      "epoch_sec": 324.4
+    },
+    {
+      "epoch": 4,
+      "train_loss": 6.67559,
+      "infonce_loss": 6.67323,
+      "align_loss": 0.04716,
+      "val_recall@10": 0.09545,
+      "val_ndcg@10": 0.08332,
+      "epoch_sec": 248.1
+    },
+    {
+      "epoch": 5,
+      "train_loss": 6.64701,
+      "infonce_loss": 6.64477,
+      "align_loss": 0.0449,
+      "val_recall@10": 0.09707,
+      "val_ndcg@10": 0.08423,
+      "epoch_sec": 249.3
+    }
+  ],
+  "total_sec": 1688.3,
+  "faiss_build_sec": 3.3
+}
