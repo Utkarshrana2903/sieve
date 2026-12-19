@@ -32,3 +32,8 @@ data/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+
+*.db
+artifacts/models/*.npz
+artifacts/models/*.faiss
+artifacts/models/*.pt
