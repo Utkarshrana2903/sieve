@@ -1,0 +1,170 @@
+from datetime import datetime
+from typing import Any, Dict, List, Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+
+# --- Auth & User DTOs ---
+class UserRegisterRequest(BaseModel):
+    email: EmailStr
+    username: str = Field(min_length=3, max_length=64, pattern=r"^[a-zA-Z0-9_.-]+$")
+    password: str = Field(min_length=8, max_length=128)
+
+
+class UserLoginRequest(BaseModel):
+    email_or_username: str = Field(min_length=1, max_length=255)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class UserPublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    email: EmailStr
+    username: str
+    ml_user_idx: Optional[int] = None
+    onboarding_done: bool
+    created_at: datetime
+
+
+class AuthTokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserPublic
+
+
+# --- Movie Catalog DTOs ---
+class MoviePublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    item_idx: int
+    title: str
+    release_year: Optional[int] = None
+    genres: List[str]
+    train_rating_count: int
+    avg_rating: float
+    poster_url: Optional[str] = None
+    is_cold_start: bool
+
+
+class PaginatedMoviesResponse(BaseModel):
+    items: List[MoviePublic]
+    total: int
+    page: int
+    page_size: int
+
+
+class GenreCount(BaseModel):
+    genre: str
+    count: int
+
+
+class HealthResponse(BaseModel):
+    status: str
+    service: str
+    version: str
+
+# --- Ratings & Onboarding DTOs ---
+class RatingUpsertRequest(BaseModel):
+    movie_id: int = Field(ge=1)
+    rating: float = Field(ge=1.0, le=5.0)
+
+
+class RatingPublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    movie_id: int
+    rating: float
+    created_at: datetime
+    updated_at: datetime
+    movie: MoviePublic
+
+
+class OnboardingSubmitRequest(BaseModel):
+    ratings: List[RatingUpsertRequest] = Field(min_length=1, max_length=30)
+
+
+class OnboardingSubmitResponse(BaseModel):
+    saved_count: int
+    total_ratings: int
+    onboarding_done: bool
+
+
+# --- Watchlist DTOs ---
+class WatchlistUpsertRequest(BaseModel):
+    movie_id: int = Field(ge=1)
+    status: Literal["planned", "watched"] = "planned"
+
+
+class WatchlistItemPublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    movie_id: int
+    status: str
+    added_at: datetime
+    movie: MoviePublic
+
+
+# --- Isolated Implicit Telemetry DTOs ---
+class InteractionEventCreate(BaseModel):
+    movie_id: int = Field(ge=1)
+    event_type: Literal["click", "detail_view", "dismiss", "impression"]
+    context_json: Optional[Dict[str, Any]] = None
+
+
+class InteractionEventPublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    movie_id: int
+    event_type: str
+    context_json: Optional[Dict[str, Any]] = None
+    created_at: datetime
+
+
+# --- Taste Profile DTO ---
+class TasteProfileSummary(BaseModel):
+    total_ratings: int
+    avg_rating: float
+    rating_std: float
+    positive_count: int
+    top_genres: List[GenreCount]
+    cold_start_regime: str
+    onboarding_done: bool
+    watchlist_count: int
+    implicit_event_count: int
+
+# --- Personalized Recommendations & Similar Movies DTOs ---
+class RecommendedMoviePublic(BaseModel):
+    rank: int
+    score: float
+    cf_score: float
+    content_score: float
+    badge: str
+    reason: str
+    movie: MoviePublic
+
+
+class RecommendationsResponse(BaseModel):
+    strategy: str
+    alpha_u: float
+    mmr_lambda: float
+    engine_latency_ms: float
+    fallback_used: bool
+    items: List[RecommendedMoviePublic]
+
+
+class SimilarMoviePublic(BaseModel):
+    rank: int
+    similarity: float
+    reason: str
+    movie: MoviePublic
+
+
+class SimilarMoviesHydratedResponse(BaseModel):
+    seed_movie: MoviePublic
+    is_cold_start_seed: bool
+    engine_latency_ms: float
+    fallback_used: bool
+    items: List[SimilarMoviePublic]
