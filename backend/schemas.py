@@ -38,13 +38,24 @@ class MoviePublic(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    tmdb_id: Optional[int] = None
     item_idx: int
+    source: str = "ml32m"
     title: str
+    release_date: Optional[str] = None
     release_year: Optional[int] = None
     genres: List[str]
+    overview: Optional[str] = None
+    director: Optional[str] = None
+    top_cast: Optional[str] = None
+    runtime_mins: Optional[int] = None
     train_rating_count: int
     avg_rating: float
+    tmdb_popularity: float = 0.0
+    tmdb_vote_avg: float = 0.0
+    tmdb_vote_count: int = 0
     poster_url: Optional[str] = None
+    backdrop_url: Optional[str] = None
     is_cold_start: bool
 
 

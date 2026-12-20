@@ -5,6 +5,7 @@ from sqlalchemy import (
     JSON,
     Boolean,
     CheckConstraint,
+    Text,
     DateTime,
     Float,
     ForeignKey,
@@ -43,15 +44,26 @@ class User(Base):
 class Movie(Base):
     __tablename__ = "movies"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)  # MovieLens movie_id
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)  # MovieLens / synthetic TMDB movie_id
+    tmdb_id: Mapped[Optional[int]] = mapped_column(Integer, index=True, nullable=True)
     item_idx: Mapped[int] = mapped_column(Integer, index=True, nullable=False, default=-1)
+    source: Mapped[str] = mapped_column(String(32), index=True, nullable=False, default="ml32m")
     title: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
+    release_date: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
     release_year: Mapped[Optional[int]] = mapped_column(Integer, index=True, nullable=True)
     genres: Mapped[List[str]] = mapped_column(JSON, nullable=False, default=list)
     genres_search: Mapped[str] = mapped_column(String(255), index=True, nullable=False, default="")
+    overview: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    director: Mapped[Optional[str]] = mapped_column(String(255), index=True, nullable=True)
+    top_cast: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+    runtime_mins: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     train_rating_count: Mapped[int] = mapped_column(Integer, index=True, nullable=False, default=0)
     avg_rating: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    tmdb_popularity: Mapped[float] = mapped_column(Float, index=True, nullable=False, default=0.0)
+    tmdb_vote_avg: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    tmdb_vote_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     poster_url: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+    backdrop_url: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
 
     @property
     def is_cold_start(self) -> bool:
