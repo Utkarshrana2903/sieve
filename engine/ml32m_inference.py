@@ -1,4 +1,4 @@
-import json
+﻿import json
 import math
 import time
 from pathlib import Path
@@ -36,34 +36,44 @@ def _greedy_mmr(
     k: int,
     mmr_lambda: float,
 ) -> List[int]:
-    """Greedy Maximal Marginal Relevance over candidate indices (returns positions into candidate_rows)."""
+    """Greedy Maximal Marginal Relevance over top-M candidates (returns positions into candidate_rows)."""
     n = len(candidate_rows)
     if n <= k or mmr_lambda >= 0.999:
         return list(np.argsort(-rel_scores)[:k])
 
-    cand_vecs = sem_vecs[candidate_rows].astype(np.float32)
-    # Normalize relevance scores to [0, 1] so lambda trades off cleanly against cosine similarity
-    r_min, r_max = float(rel_scores.min()), float(rel_scores.max())
-    r_norm = (rel_scores - r_min) / (r_max - r_min + 1e-8)
+    # Narrow to top-M genuinely relevant candidates so min-max scaling isn't flattened by rank-#350 noise
+    pool_m = min(n, max(k * 6, 60))
+    top_pos = np.argsort(-rel_scores)[:pool_m]
+    pool_rows = [candidate_rows[int(p)] for p in top_pos]
+    pool_rel = rel_scores[top_pos].astype(np.float32)
 
-    selected: List[int] = []
-    remaining = list(range(n))
+    cand_vecs = sem_vecs[pool_rows].astype(np.float32)
+    r_min, r_max = float(pool_rel.min()), float(pool_rel.max())
+    r_norm = (pool_rel - r_min) / (r_max - r_min + 1e-8)
+
+    # Stretch BGE-small cosine range [0.45, 1.0] -> [0, 1] so unrelated films pay ~0 penalty
+    # while near-duplicate sequels (cos ~ 0.85-0.95) pay a clear redundancy penalty.
+    def _scaled_sim(raw_sim: np.ndarray) -> np.ndarray:
+        return np.clip((raw_sim - 0.45) / 0.55, 0.0, 1.0)
+
+    selected_local: List[int] = []
+    remaining = list(range(pool_m))
 
     first = int(np.argmax(r_norm))
-    selected.append(first)
+    selected_local.append(first)
     remaining.remove(first)
-    max_sim = cand_vecs @ cand_vecs[first]
+    max_sim = _scaled_sim(cand_vecs @ cand_vecs[first])
 
-    while len(selected) < k and remaining:
+    while len(selected_local) < k and remaining:
         rem_arr = np.array(remaining, dtype=np.int32)
         mmr_vals = mmr_lambda * r_norm[rem_arr] - (1.0 - mmr_lambda) * max_sim[rem_arr]
         best_local = int(rem_arr[int(np.argmax(mmr_vals))])
-        selected.append(best_local)
+        selected_local.append(best_local)
         remaining.remove(best_local)
-        sim_to_new = cand_vecs @ cand_vecs[best_local]
+        sim_to_new = _scaled_sim(cand_vecs @ cand_vecs[best_local])
         max_sim = np.maximum(max_sim, sim_to_new)
 
-    return selected
+    return [int(top_pos[idx]) for idx in selected_local]
 
 
 class ML32MRecommendationEngine:
@@ -99,7 +109,7 @@ class ML32MRecommendationEngine:
         )
         self.movie_id_to_row: Dict[int, int] = {int(mid): idx for idx, mid in enumerate(self.movie_ids)}
 
-        # Compute normalized popularity/quality prior for n=0 cold-start & light Stage-2 tie-breaking
+        # Compute normalized popularity/quality prior across BOTH ml32m and tmdb_live releases
         self.pop_prior = self._build_popularity_prior(df)
         self.top_pop_rows: np.ndarray = np.argsort(-self.pop_prior)
 
@@ -118,25 +128,84 @@ class ML32MRecommendationEngine:
     @staticmethod
     def _build_popularity_prior(df: pd.DataFrame) -> np.ndarray:
         n = len(df)
-        score = np.zeros(n, dtype=np.float32)
+        ml_score = np.zeros(n, dtype=np.float32)
 
-        for col in ("train_rating_count", "rating_count", "vote_count"):
+        ml_count = np.zeros(n, dtype=np.float32)
+        for col in ("train_rating_count", "rating_count"):
             if col in df.columns:
-                vals = np.log1p(df[col].fillna(0).clip(lower=0).to_numpy(dtype=np.float32))
-                if vals.max() > 0:
-                    score += 0.65 * (vals / vals.max())
+                ml_count = df[col].fillna(0).clip(lower=0).to_numpy(dtype=np.float32)
+                log_c = np.log1p(ml_count)
+                if log_c.max() > 0:
+                    ml_score += 0.65 * (log_c / log_c.max())
                 break
 
-        for col in ("train_avg_rating", "avg_rating", "vote_average"):
+        for col in ("train_avg_rating", "avg_rating"):
             if col in df.columns:
-                vals = df[col].fillna(0).clip(lower=0).to_numpy(dtype=np.float32)
-                if vals.max() > 0:
-                    score += 0.35 * (vals / vals.max())
+                ml_avg = df[col].fillna(0).clip(lower=0).to_numpy(dtype=np.float32)
+                if ml_avg.max() > 0:
+                    support_gate = np.clip(ml_count / 25.0, 0.0, 1.0)
+                    ml_score += 0.35 * (ml_avg / ml_avg.max()) * support_gate
                 break
 
+        # TMDB prior so zero-train-rating 2024-2026 live releases compete fairly with ML-32M classics
+        tmdb_score = np.zeros(n, dtype=np.float32)
+        vc = np.zeros(n, dtype=np.float32)
+        for col in ("tmdb_vote_count", "vote_count"):
+            if col in df.columns:
+                vc = df[col].fillna(0).clip(lower=0).to_numpy(dtype=np.float32)
+                log_vc = np.log1p(vc)
+                if log_vc.max() > 0:
+                    tmdb_score += 0.50 * (log_vc / log_vc.max())
+                break
+
+        for col in ("tmdb_vote_avg", "vote_average"):
+            if col in df.columns:
+                va = df[col].fillna(0).clip(lower=0, upper=10.0).to_numpy(dtype=np.float32)
+                damped_va = (vc * va + 50.0 * 6.5) / (vc + 50.0)
+                quality_gate = np.clip(vc / 50.0, 0.0, 1.0)
+                tmdb_score += 0.30 * (damped_va / 10.0) * quality_gate
+                break
+
+        for col in ("tmdb_popularity", "popularity"):
+            if col in df.columns:
+                pop = np.log1p(df[col].fillna(0).clip(lower=0).to_numpy(dtype=np.float32))
+                if pop.max() > 0:
+                    tmdb_score += 0.20 * (pop / pop.max())
+                break
+
+        score = np.where(ml_count > 0, np.maximum(ml_score, 0.90 * tmdb_score), tmdb_score)
         if score.max() <= 0:
             score = (df["item_idx"].to_numpy() >= 0).astype(np.float32)
-        return score
+        return score.astype(np.float32)
+
+    @staticmethod
+    def _build_user_profile(vecs: np.ndarray, ratings_arr: np.ndarray) -> np.ndarray:
+        """Build L2-normalized user vector with positive attraction (>=3.5*) and dislike repulsion (<=2.5*)."""
+        pos_mask = ratings_arr >= 3.5
+        neg_mask = ratings_arr <= 2.5
+
+        if pos_mask.any():
+            pos_w = ratings_arr[pos_mask] - 2.5
+            pos_w = pos_w / pos_w.sum()
+            u = (vecs[pos_mask] * pos_w[:, None]).sum(axis=0)
+            if neg_mask.any():
+                neg_w = 3.0 - ratings_arr[neg_mask]
+                neg_w = neg_w / neg_w.sum()
+                u_neg = (vecs[neg_mask] * neg_w[:, None]).sum(axis=0)
+                u = u - 0.25 * u_neg
+            return _l2_normalize(u)
+
+        # Fallback if user has only neutral (3.0*) or dislike ratings
+        neutral_mask = ratings_arr > 2.5
+        if neutral_mask.any():
+            u = vecs[neutral_mask].mean(axis=0)
+            return _l2_normalize(u)
+
+        # All dislikes: push away from disliked centroid
+        neg_w = 3.0 - ratings_arr
+        neg_w = neg_w / neg_w.sum()
+        u_neg = (vecs * neg_w[:, None]).sum(axis=0)
+        return _l2_normalize(-u_neg)
 
     def health(self) -> EngineHealthResponse:
         return EngineHealthResponse(
@@ -215,7 +284,6 @@ class ML32MRecommendationEngine:
             sims, ids = self.e06c_index.search(u_cf[None, :], self.stage1_k + len(excluded_rows))
             cand_rows = [int(r) for r in ids[0] if r >= 0 and int(r) not in excluded_rows][: self.stage1_k]
             cf_scores = (self.e06c_cat_vecs[cand_rows].astype(np.float32) @ u_cf).astype(np.float32)
-            sem_scores = np.zeros_like(cf_scores)
             rel_scores = cf_scores
 
             chosen = _greedy_mmr(cand_rows, rel_scores, self.sem_vecs, req.k, mmr_lambda)
@@ -270,11 +338,9 @@ class ML32MRecommendationEngine:
         n_u = len(rated_pairs)
         rows_arr = np.array([p[0] for p in rated_pairs], dtype=np.int32)
         ratings_arr = np.array([p[1] for p in rated_pairs], dtype=np.float32)
-        weights = np.maximum(ratings_arr - 2.5, 0.1)
-        weights = weights / weights.sum()
 
-        u_cf = _l2_normalize((self.e06c_cat_vecs[rows_arr].astype(np.float32) * weights[:, None]).sum(axis=0))
-        u_sem = _l2_normalize((self.sem_vecs[rows_arr].astype(np.float32) * weights[:, None]).sum(axis=0))
+        u_cf = self._build_user_profile(self.e06c_cat_vecs[rows_arr].astype(np.float32), ratings_arr)
+        u_sem = self._build_user_profile(self.sem_vecs[rows_arr].astype(np.float32), ratings_arr)
 
         # Stage 1: Merge top-M from 64-d E06c HNSW + top-M from 384-d BGE-small HNSW
         fetch_k = min(self.stage1_k + len(excluded_rows), self.n_catalog_movies)
@@ -289,7 +355,7 @@ class ML32MRecommendationEngine:
                 merged_set.add(r_int)
                 cand_rows.append(r_int)
 
-        # Stage 2: Smooth adaptive alpha_u + light quality prior + Greedy MMR
+        # Stage 2: Smooth adaptive alpha_u + fair ML/TMDB quality prior + Greedy MMR
         alpha_u = float(0.25 + 0.55 * (1.0 - math.exp(-n_u / 8.0)))
         cf_scores = (self.e06c_cat_vecs[cand_rows].astype(np.float32) @ u_cf).astype(np.float32)
         sem_scores = (self.sem_vecs[cand_rows].astype(np.float32) @ u_sem).astype(np.float32)
