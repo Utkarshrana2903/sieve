@@ -1,5 +1,7 @@
 import pandas as pd
 import pytest
+import httpx
+from engine.main import create_engine_app
 
 from engine.ml32m_inference import ML32MRecommendationEngine, PROC_DIR
 from engine.schemas import RatedMovieInput, RecommendRequest
@@ -60,3 +62,26 @@ def test_ml32m_transductive_and_similar_cold_start_movie(ml32m_engine):
     assert sim.is_cold_start_seed is True
     assert len(sim.items) == 8
     assert sim.latency_ms < 100.0
+
+@pytest.mark.asyncio
+async def test_ml32m_engine_fastapi_endpoints():
+    app = create_engine_app(catalog_mode="ml32m")
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        h = await client.get("/v1/health")
+        assert h.status_code == 200
+        assert h.json()["n_catalog_movies"] == 98758
+
+        r = await client.post(
+            "/v1/recommend",
+            json={"ratings": [{"movie_id": 2571, "rating": 5.0}], "k": 5},
+        )
+        assert r.status_code == 200
+        body = r.json()
+        assert body["strategy"] == "inductive_ml32m_two_stage"
+        assert len(body["items"]) == 5
+
+        s = await client.get("/v1/similar/2571", params={"k": 5})
+        assert s.status_code == 200
+        assert len(s.json()["items"]) == 5
