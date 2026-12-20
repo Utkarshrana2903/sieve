@@ -1,4 +1,4 @@
-from collections import Counter
+﻿from collections import Counter
 from typing import List, Optional, Sequence, Tuple
 
 from sqlalchemy import asc, desc, func, or_, select
@@ -16,6 +16,9 @@ async def search_movies(
     db: AsyncSession,
     q: Optional[str] = None,
     genre: Optional[str] = None,
+    source: Optional[str] = None,
+    year_min: Optional[int] = None,
+    year_max: Optional[int] = None,
     sort: str = "popular",
     page: int = 1,
     page_size: int = 24,
@@ -25,7 +28,12 @@ async def search_movies(
 
     if q and q.strip():
         pattern = f"%{q.strip()}%"
-        cond = or_(Movie.title.ilike(pattern), Movie.genres_search.ilike(pattern))
+        cond = or_(
+            Movie.title.ilike(pattern),
+            Movie.director.ilike(pattern),
+            Movie.top_cast.ilike(pattern),
+            Movie.genres_search.ilike(pattern),
+        )
         stmt = stmt.where(cond)
         count_stmt = count_stmt.where(cond)
 
@@ -35,10 +43,44 @@ async def search_movies(
         stmt = stmt.where(g_cond)
         count_stmt = count_stmt.where(g_cond)
 
+    if source and source.strip():
+        s_cond = Movie.source == source.strip()
+        stmt = stmt.where(s_cond)
+        count_stmt = count_stmt.where(s_cond)
+
+    if year_min is not None:
+        ymin_cond = Movie.release_year >= year_min
+        stmt = stmt.where(ymin_cond)
+        count_stmt = count_stmt.where(ymin_cond)
+
+    if year_max is not None:
+        ymax_cond = Movie.release_year <= year_max
+        stmt = stmt.where(ymax_cond)
+        count_stmt = count_stmt.where(ymax_cond)
+
     order_map = {
-        "popular": (desc(Movie.train_rating_count), desc(Movie.avg_rating), asc(Movie.id)),
-        "rating": (desc(Movie.avg_rating), desc(Movie.train_rating_count), asc(Movie.id)),
-        "year": (desc(Movie.release_year), desc(Movie.train_rating_count), asc(Movie.id)),
+        "popular": (
+            desc(Movie.train_rating_count),
+            desc(Movie.tmdb_popularity),
+            desc(Movie.avg_rating),
+            asc(Movie.id),
+        ),
+        "trending": (
+            desc(Movie.tmdb_popularity),
+            desc(Movie.tmdb_vote_count),
+            asc(Movie.id),
+        ),
+        "rating": (
+            desc(Movie.avg_rating),
+            desc(Movie.train_rating_count),
+            asc(Movie.id),
+        ),
+        "year": (
+            desc(Movie.release_year),
+            desc(Movie.tmdb_popularity),
+            desc(Movie.train_rating_count),
+            asc(Movie.id),
+        ),
         "title": (asc(Movie.title), asc(Movie.id)),
     }
     order_clauses = order_map.get(sort, order_map["popular"])

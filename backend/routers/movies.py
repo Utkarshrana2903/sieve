@@ -21,12 +21,25 @@ router = APIRouter(prefix="/movies", tags=["movies"])
 async def browse_movies(
     q: Optional[str] = Query(default=None, max_length=120),
     genre: Optional[str] = Query(default=None, max_length=64),
-    sort: str = Query(default="popular", pattern=r"^(popular|rating|year|title)$"),
+    source: Optional[str] = Query(default=None, pattern=r"^(ml32m|tmdb_live|ml1m)$"),
+    year_min: Optional[int] = Query(default=None, ge=1880, le=2035),
+    year_max: Optional[int] = Query(default=None, ge=1880, le=2035),
+    sort: str = Query(default="popular", pattern=r"^(popular|trending|rating|year|title)$"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=24, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
 ) -> PaginatedMoviesResponse:
-    movies, total = await search_movies(db, q=q, genre=genre, sort=sort, page=page, page_size=page_size)
+    movies, total = await search_movies(
+        db,
+        q=q,
+        genre=genre,
+        source=source,
+        year_min=year_min,
+        year_max=year_max,
+        sort=sort,
+        page=page,
+        page_size=page_size,
+    )
     return PaginatedMoviesResponse(
         items=[MoviePublic.model_validate(m) for m in movies],
         total=total,
