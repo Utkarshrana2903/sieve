@@ -1,7 +1,9 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 import yaml
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -30,6 +32,14 @@ class EngineSettings(BaseSettings):
 
     service_name: str = "sieve-inference-engine"
     version: str = "0.5.0"
+
+    # Toggle between legacy ML-1M runtime and 98,758-movie ML-32M + TMDB two-stage runtime
+    catalog_mode: Literal["ml1m", "ml32m"] = Field(
+        default="ml1m",
+        validation_alias=AliasChoices("SIEVE_CATALOG_MODE", "CATALOG_MODE"),
+    )
+    ml32m_stage1_k: int = 200
+    ml32m_mmr_lam: float = 0.75
 
     processed_dir: str = _resolve_processed_dir()
     embeddings_path: str = _resolve_artifact(

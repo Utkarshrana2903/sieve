@@ -1,9 +1,11 @@
 from contextlib import asynccontextmanager
+from typing import Optional, Union
 
 from fastapi import FastAPI, HTTPException, Query, Request, status
 
-from engine.config import get_engine_settings
+from engine.config import EngineSettings, get_engine_settings
 from engine.inference import SieveInferenceRuntime
+from engine.ml32m_inference import ML32MRecommendationEngine
 from engine.schemas import (
     EngineHealthResponse,
     RecommendRequest,
@@ -11,33 +13,46 @@ from engine.schemas import (
     SimilarMoviesResponse,
 )
 
+RuntimeType = Union[SieveInferenceRuntime, ML32MRecommendationEngine]
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
+
+def _build_runtime(settings: EngineSettings, catalog_mode: Optional[str] = None) -> RuntimeType:
+    mode = (catalog_mode or settings.catalog_mode).lower()
+    if mode == "ml32m":
+        return ML32MRecommendationEngine(
+            default_mmr_lambda=settings.ml32m_mmr_lam,
+            stage1_k=settings.ml32m_stage1_k,
+        )
+    return SieveInferenceRuntime(settings)
+
+
+def create_engine_app(catalog_mode: Optional[str] = None) -> FastAPI:
     settings = get_engine_settings()
-    app.state.runtime = SieveInferenceRuntime(settings)
-    yield
-    app.state.runtime = None
 
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        app.state.runtime = _build_runtime(settings, catalog_mode=catalog_mode)
+        yield
+        app.state.runtime = None
 
-def create_engine_app() -> FastAPI:
-    settings = get_engine_settings()
     app = FastAPI(
         title="Sieve Recommendation Engine",
         version=settings.version,
         lifespan=lifespan,
     )
 
-    def _get_runtime(request: Request) -> SieveInferenceRuntime:
+    def _get_runtime(request: Request) -> RuntimeType:
         rt = getattr(request.app.state, "runtime", None)
         if rt is None:
-            rt = SieveInferenceRuntime(settings)
+            rt = _build_runtime(settings, catalog_mode=catalog_mode)
             request.app.state.runtime = rt
         return rt
 
     @app.get("/v1/health", response_model=EngineHealthResponse)
     async def health(request: Request) -> EngineHealthResponse:
         rt = _get_runtime(request)
+        if isinstance(rt, ML32MRecommendationEngine):
+            return rt.health()
         return EngineHealthResponse(
             status="ok",
             service=settings.service_name,
