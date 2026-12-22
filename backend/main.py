@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.config import get_settings
 from backend.database import Base, engine
-from backend.routers import auth, events, health, movies, profile, ratings, recommendations, watchlist
+from backend.routers import auth, events, health, media, movies, profile, ratings, recommendations, watchlist
 
 
 @asynccontextmanager
@@ -38,6 +38,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router, prefix=settings.api_prefix)
     app.include_router(auth.router, prefix=settings.api_prefix)
     app.include_router(movies.router, prefix=settings.api_prefix)
+    app.include_router(media.router, prefix=settings.api_prefix)
     app.include_router(ratings.router, prefix=settings.api_prefix)
     app.include_router(watchlist.router, prefix=settings.api_prefix)
     app.include_router(events.router, prefix=settings.api_prefix)
