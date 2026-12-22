@@ -179,3 +179,69 @@ class SimilarMoviesHydratedResponse(BaseModel):
     engine_latency_ms: float
     fallback_used: bool
     items: List[SimilarMoviePublic]
+
+# --- Movie Reviews DTOs ---
+class MovieReviewUpsertRequest(BaseModel):
+    rating: Optional[float] = Field(default=None, ge=1.0, le=5.0)
+    title: Optional[str] = Field(default=None, max_length=140)
+    content: str = Field(min_length=4, max_length=4000)
+
+
+class MovieReviewPublic(BaseModel):
+    id: str
+    source: Literal["sieve", "tmdb"]
+    author: str
+    author_user_id: Optional[int] = None
+    avatar_url: Optional[str] = None
+    rating: Optional[float] = None
+    rating_scale: int = 5
+    title: Optional[str] = None
+    content: str
+    created_at: Optional[datetime] = None
+    url: Optional[str] = None
+
+
+class MovieReviewsResponse(BaseModel):
+    movie_id: int
+    total_count: int
+    sieve_count: int
+    tmdb_count: int
+    items: List[MovieReviewPublic]
+
+
+# --- Watch Providers (Where to Watch) DTOs ---
+class WatchProviderPublic(BaseModel):
+    provider_id: int
+    provider_name: str
+    logo_url: Optional[str] = None
+
+
+class MovieWatchProvidersResponse(BaseModel):
+    movie_id: int
+    tmdb_id: Optional[int] = None
+    region: str
+    available_regions: List[str] = Field(default_factory=list)
+    link: Optional[str] = None
+    stream: List[WatchProviderPublic] = Field(default_factory=list)
+    free: List[WatchProviderPublic] = Field(default_factory=list)
+    rent: List[WatchProviderPublic] = Field(default_factory=list)
+    buy: List[WatchProviderPublic] = Field(default_factory=list)
+
+
+# --- Movie Videos / Trailers DTOs ---
+class MovieVideoPublic(BaseModel):
+    id: str
+    key: str
+    name: str
+    site: str
+    type: str
+    official: bool = False
+    published_at: Optional[str] = None
+
+
+class MovieVideosResponse(BaseModel):
+    movie_id: int
+    status: str = "ok"
+    tmdb_id: Optional[int] = None
+    primary_trailer: Optional[MovieVideoPublic] = None
+    items: List[MovieVideoPublic] = Field(default_factory=list)

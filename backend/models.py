@@ -133,3 +133,28 @@ class InteractionEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
     user: Mapped["User"] = relationship(back_populates="events")    
+
+class MovieReview(Base):
+    __tablename__ = "movie_reviews"
+    __table_args__ = (
+        UniqueConstraint("user_id", "movie_id", name="uq_reviews_user_movie"),
+        CheckConstraint("rating IS NULL OR (rating >= 1.0 AND rating <= 5.0)", name="ck_reviews_rating_range"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    movie_id: Mapped[int] = mapped_column(
+        ForeignKey("movies.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    rating: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    title: Mapped[Optional[str]] = mapped_column(String(140), nullable=True)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )
+
+    user: Mapped["User"] = relationship()
+    movie: Mapped["Movie"] = relationship()

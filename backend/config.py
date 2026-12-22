@@ -1,8 +1,9 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 import yaml
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -37,6 +38,12 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 60 * 24 * 7
 
     engine_base_url: str = "http://127.0.0.1:8001"
+
+    # Optional TMDB Read Access Token (for live community reviews)
+    tmdb_read_access_token: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("TMDB_READ_ACCESS_TOKEN", "TMDB_TOKEN"),
+    )
 
     cors_origins: List[str] = [
         "http://localhost:5173",
