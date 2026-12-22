@@ -1,0 +1,69 @@
+﻿services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sieve}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sieve}
+      POSTGRES_DB: ${POSTGRES_DB:-sieve}
+    volumes:
+      - sieve_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sieve} -d ${POSTGRES_DB:-sieve}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  engine:
+    build:
+      context: .
+      dockerfile: Dockerfile.engine
+    environment:
+      SIEVE_CATALOG_MODE: ${SIEVE_CATALOG_MODE:-ml32m}
+    volumes:
+      - ./artifacts/models:/app/artifacts/models:ro
+      - ./data/processed:/app/data/processed:ro
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8001/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    depends_on:
+      db:
+        condition: service_healthy
+      engine:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-sieve}:${POSTGRES_PASSWORD:-sieve}@db:5432/${POSTGRES_DB:-sieve}
+      ENGINE_BASE_URL: http://engine:8001
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-sieve-docker-secret-change-in-production-32b}
+      TMDB_READ_ACCESS_TOKEN: ${TMDB_READ_ACCESS_TOKEN:-}
+    volumes:
+      - ./artifacts/media_cache:/app/artifacts/media_cache
+      - ./data/processed:/app/data/processed:ro
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "5173:80"
+
+volumes:
+  sieve_pgdata:

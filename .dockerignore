@@ -1,0 +1,11 @@
+﻿.git
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+mlruns
+data/raw
+frontend/node_modules
+frontend/dist
+artifacts/sieve_dev.db
+artifacts/media_cache

@@ -1,0 +1,67 @@
+{
+  "warmup_calls": 10,
+  "timed_calls": 60,
+  "engine_health": {
+    "status": "ok",
+    "service": "sieve-engine-ml32m",
+    "version": "2.0.0",
+    "split_hash": "20741d8394f72ccd",
+    "n_train_users": 200948,
+    "n_train_items": 71288,
+    "n_catalog_movies": 98758,
+    "faiss_loaded": true,
+    "neural_gate_loaded": true
+  },
+  "backend_health": {
+    "status": "ok",
+    "service": "sieve-backend",
+    "version": "0.5.0"
+  },
+  "results": [
+    {
+      "endpoint": "Engine POST /v1/recommend (k=20, MMR 0.75)",
+      "n_calls": 60,
+      "p50_ms": 10.04,
+      "p95_ms": 28.91,
+      "p99_ms": 32.7,
+      "mean_ms": 11.45,
+      "qps": 87.4
+    },
+    {
+      "endpoint": "Engine GET /v1/similar/2571 (384-d BGE HNSW)",
+      "n_calls": 60,
+      "p50_ms": 3.85,
+      "p95_ms": 4.9,
+      "p99_ms": 5.19,
+      "mean_ms": 3.99,
+      "qps": 250.9
+    },
+    {
+      "endpoint": "Backend E2E GET /api/v1/recommendations (Engine + DB Hydrate)",
+      "n_calls": 60,
+      "p50_ms": 44.65,
+      "p95_ms": 63.75,
+      "p99_ms": 66.21,
+      "mean_ms": 46.68,
+      "qps": 21.4
+    },
+    {
+      "endpoint": "Backend GET /api/v1/movies (98.7k Catalog Browse)",
+      "n_calls": 60,
+      "p50_ms": 18.2,
+      "p95_ms": 26.42,
+      "p99_ms": 29.33,
+      "mean_ms": 18.15,
+      "qps": 55.1
+    },
+    {
+      "endpoint": "Backend GET /api/v1/movies/2571 (Movie Detail)",
+      "n_calls": 60,
+      "p50_ms": 5.98,
+      "p95_ms": 6.68,
+      "p99_ms": 6.78,
+      "mean_ms": 5.87,
+      "qps": 170.4
+    }
+  ]
+}
