@@ -1,0 +1,188 @@
+﻿@import "tailwindcss";
+
+@theme {
+  --color-canvas: #08090C;
+  --color-surface: #11141B;
+  --color-elevated: #181C26;
+  --color-ink-primary: #F4F2ED;
+  --color-ink-secondary: #9CA3AF;
+  --color-ink-muted: #636B78;
+  --color-gold: #E5A93C;
+  --color-gold-deep: #B4841E;
+  --color-content: #8B9BB4;
+  --color-ok: #5BA882;
+  --color-err: #E05A52;
+
+  --font-display: "Instrument Sans", system-ui, sans-serif;
+  --font-sans: "Geist", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-plate: "Instrument Serif", Georgia, serif;
+}
+
+:root {
+  --bg-canvas: #08090C;
+  --bg-surface: #11141B;
+  --bg-elevated: #181C26;
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --ease-crisp: cubic-bezier(0.16, 1, 0.3, 1);
+  color-scheme: dark;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: #F4F2ED;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-x: hidden;
+}
+
+/* Subtle screening-room ambient light + grain */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(60% 45% at 15% 0%, rgba(229, 169, 60, 0.075), transparent 70%),
+    radial-gradient(50% 45% at 88% 12%, rgba(139, 155, 180, 0.07), transparent 70%);
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.03em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Liquid Glass surfaces (frosted blur + specular 1px top rim) */
+.glass-dock {
+  background: linear-gradient(180deg, rgba(24, 28, 38, 0.72) 0%, rgba(14, 17, 23, 0.82) 100%);
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 20px 50px -20px rgba(0, 0, 0, 0.85);
+}
+
+.glass-hud {
+  background: linear-gradient(160deg, rgba(22, 26, 36, 0.66) 0%, rgba(12, 14, 20, 0.78) 100%);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 18px 42px -18px rgba(0, 0, 0, 0.8);
+}
+
+.bento-tile {
+  background: linear-gradient(180deg, rgba(20, 24, 33, 0.82) 0%, rgba(13, 16, 22, 0.9) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* Oversized Z-axis depth typography */
+.depth-wordmark {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.055em;
+  line-height: 0.86;
+  text-transform: uppercase;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Tactile glass MMR range slider */
+input[type="range"].sieve-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: linear-gradient(90deg, rgba(139, 155, 180, 0.45), rgba(229, 169, 60, 0.7));
+  height: 3px;
+  border-radius: 999px;
+  outline: none;
+}
+
+input[type="range"].sieve-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #F4F2ED;
+  border: 2px solid #E5A93C;
+  box-shadow: 0 0 16px rgba(229, 169, 60, 0.55);
+  cursor: pointer;
+  transition: transform 160ms var(--ease-crisp);
+}
+
+input[type="range"].sieve-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+
+/* Hide native scrollbar on 35mm filmstrip track */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* 35mm celluloid sprocket perforation strip */
+.sprocket-rail {
+  height: 14px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0px,
+    transparent 8px,
+    rgba(8, 9, 12, 0.92) 8px,
+    rgba(8, 9, 12, 0.92) 20px,
+    transparent 20px,
+    transparent 28px
+  );
+  background-size: 28px 10px;
+  background-repeat: repeat-x;
+  background-position: center;
+}
+
+/* Precision brushed dark anodized projector housing */
+.projector-chassis {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.012) 0px,
+      rgba(255, 255, 255, 0.012) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    linear-gradient(180deg, #171920 0%, #101218 42%, #0B0D11 100%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.85),
+    0 32px 70px -24px rgba(0, 0, 0, 0.96);
+}
+
+/* Subtle analog celluloid sheen over the viewing window */
+.celluloid-glass-sheen {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.045) 0%,
+    transparent 18%,
+    transparent 82%,
+    rgba(0, 0, 0, 0.35) 100%
+  );
+}
