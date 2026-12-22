@@ -1,0 +1,61 @@
+{
+  "split_hash": "20741d8394f72ccd",
+  "n_catalog": 98758,
+  "n_eval_users": 5000,
+  "elapsed_sec": 15.06,
+  "faiss_latency_98k": {
+    "p50_ms": 0.2162,
+    "p95_ms": 0.2829,
+    "p99_ms": 0.4071,
+    "mean_ms": 0.2255,
+    "qps": 4433.8,
+    "size_mb": 52.16
+  },
+  "leaderboard": [
+    {
+      "model": "M6a_popularity",
+      "ndcg10": 0.0512,
+      "recall10": 0.0542,
+      "prec10": 0.0328,
+      "recall50": 0.1516,
+      "recall100": 0.2304,
+      "coverage10_pct": 0.15,
+      "unique_items": 148,
+      "ild10_bge": 0.3929,
+      "arp10": 69392.9
+    },
+    {
+      "model": "M6b_e06c_hnsw",
+      "ndcg10": 0.0888,
+      "recall10": 0.0938,
+      "prec10": 0.0572,
+      "recall50": 0.2891,
+      "recall100": 0.4118,
+      "coverage10_pct": 1.94,
+      "unique_items": 1913,
+      "ild10_bge": 0.3956,
+      "arp10": 33250.7
+    },
+    {
+      "model": "M6c_e06c_mmr_075",
+      "ndcg10": 0.0891,
+      "recall10": 0.0945,
+      "prec10": 0.0576,
+      "recall50": 0.2891,
+      "recall100": 0.4118,
+      "coverage10_pct": 1.93,
+      "unique_items": 1904,
+      "ild10_bge": 0.3984,
+      "arp10": 33130.8
+    }
+  ],
+  "zero_rating_cold_items": {
+    "n_cold_test_users": 1170,
+    "n_cold_pos_interactions": 2687,
+    "popularity_recall100": 0.0,
+    "e06c_cold_recall10": 0.0,
+    "e06c_cold_recall50": 0.0,
+    "e06c_cold_recall100": 0.0,
+    "e06c_users_with_cold_hit100": 0
+  }
+}
