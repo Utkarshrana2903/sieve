@@ -37,3 +37,9 @@ data/
 artifacts/models/*.npz
 artifacts/models/*.faiss
 artifacts/models/*.pt
+
+frontend/node_modules/
+
+frontend/dist/
+
+artifacts/media_cache/
